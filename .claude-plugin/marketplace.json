@@ -1,0 +1,11 @@
+{
+  "name": "session-relay",
+  "owner": { "name": "abcb-s" },
+  "plugins": [
+    {
+      "name": "session-relay",
+      "source": "./plugins/session-relay",
+      "description": "같은 Mac에서 실행 중인 Claude Code 세션끼리 요청을 주고받고, 받은 세션에서 실행하는 플러그인"
+    }
+  ]
+}

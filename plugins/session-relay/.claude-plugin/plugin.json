@@ -1,0 +1,11 @@
+{
+  "name": "session-relay",
+  "version": "0.4.0",
+  "description": "같은 Mac에서 실행 중인 Claude Code 세션끼리 요청을 주고받고, 받은 세션에서 실행하는 플러그인",
+  "author": { "name": "abcb-s" },
+  "homepage": "https://github.com/abcb-s/session-relay",
+  "repository": "https://github.com/abcb-s/session-relay",
+  "license": "MIT",
+  "keywords": ["claude-code", "plugin", "session", "relay", "multi-session"],
+  "types": "./types/index.d.ts"
+}
