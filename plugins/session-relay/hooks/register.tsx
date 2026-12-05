@@ -10,11 +10,6 @@ const ALIVE_MS = 45_000
 // 이 시간 넘게 신호가 없으면 신호 파일을 지운다
 const PRUNE_MS = 10 * 60_000
 const BEAT_MS = 15_000
-// 단축키 한 번에 바뀌는 칸 수와 최소 크기(열 최소값은 엔진의 도킹 최소 폭)
-const STEP_ROWS = 3
-const STEP_COLUMNS = 4
-const MIN_ROWS = 6
-const MIN_COLUMNS = 24
 // 메시지 본문 앞에 붙이는 머리표: 보낸 세션의 고정 ID, 번호, 표시 이름, 실행 여부
 const HEADER = /^\[session-relay\] (\{[^\n]*\})\n([\s\S]*)$/
 
@@ -174,15 +169,6 @@ async function openPane(api: Engine, placement?: 'full') {
     ...(size.columns ? { columns: size.columns } : {}),
     ...(placement ? { placement, focus: true as const } : {}),
   })
-}
-
-// 단축키로 패널 크기 바꾸기: 저장한 크기(없으면 지금 크기)에서 칸 단위로 늘리고 줄인 뒤 다시 연다
-async function resizePane(api: Engine, now: { rows: number; columns: number }, dRows: number, dCols: number) {
-  const size = ((await api.store.get('size')) ?? {}) as { rows?: number; columns?: number }
-  const rows = Math.max(MIN_ROWS, (size.rows ?? now.rows) + dRows)
-  const columns = Math.max(MIN_COLUMNS, (size.columns ?? now.columns) + dCols)
-  await api.store.set('size', { rows, columns })
-  await openPane(api)
 }
 
 // 마지막 작업 내용을 짧은 표시 이름으로 요약
@@ -384,8 +370,6 @@ export const register: Register = on => {
     const myNum = numberOf(list, self)
     const width = Math.max(20, (e.props.bodyColumns ?? 40) - 2)
     const pickedPeer = list.find(p => p.id === picked)
-    const current = { rows: e.props.scroll?.bodyRows ?? 20, columns: e.props.bodyColumns ?? 40 }
-    const sizeBy = (dRows: number, dCols: number) => () => void resizePane($, current, dRows, dCols).catch(() => undefined)
 
     // 입력 처리: '#번호 메시지'면 그 세션으로, 아니면 고른 세션으로 보낸다
     const submit = async (value: string) => {
@@ -429,21 +413,6 @@ export const register: Register = on => {
             </Button>
           ),
         )}
-        <Box flexDirection="row" gap={1}>
-          <Text dimColor>크기</Text>
-          <Button key="size-rows-down" plain hotkey="-" dimColor onPress={sizeBy(-STEP_ROWS, 0)}>
-            높이-
-          </Button>
-          <Button key="size-rows-up" plain hotkey="=" dimColor onPress={sizeBy(STEP_ROWS, 0)}>
-            높이+
-          </Button>
-          <Button key="size-cols-down" plain hotkey="[" dimColor onPress={sizeBy(0, -STEP_COLUMNS)}>
-            폭-
-          </Button>
-          <Button key="size-cols-up" plain hotkey="]" dimColor onPress={sizeBy(0, STEP_COLUMNS)}>
-            폭+
-          </Button>
-        </Box>
         <Text dimColor>{'─'.repeat(Math.min(width, 40))}</Text>
         <Box overflowY="scroll" flexDirection="column">
           {lines.length === 0 && <Text dimColor>아직 메시지가 없습니다.</Text>}

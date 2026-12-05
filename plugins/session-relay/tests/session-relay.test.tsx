@@ -193,16 +193,3 @@ test('세션을 종료하면 신호를 멈추고 목록에서 빠진다', async 
 
   expect(files.has(`${dir}/mine.json`)).toBe(false)
 })
-
-test('크기 단축키 버튼으로 패널 높이와 폭을 바꾸고 저장한다', async ($, on) => {
-  const { opens } = engine(on)
-
-  await $.session.start({ cwd: '/w/web', surface: 'terminal', isInteractive: true })
-  const ui = await $.ui.mount(PANE)
-  await ui.press({ plugin: 'session-relay', key: 'size-rows-up' })
-  await ui.press({ plugin: 'session-relay', key: 'size-cols-down' })
-
-  expect(opens.at(-2)).toEqual({ rows: 23, columns: 50 })
-  expect(opens.at(-1)).toEqual({ rows: 23, columns: 46 })
-  await ui.unmount()
-})
