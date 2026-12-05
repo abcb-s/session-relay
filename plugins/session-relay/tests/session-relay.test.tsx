@@ -50,11 +50,17 @@ const engine = (on: Parameters<Parameters<typeof test>[1]>[1], extra: [string, s
   on('session.id', () => ({ value: session.id }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('tool.register', (_, e) => ({ value: { tool: `mcp__session-relay__${e.name}` } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  // 패널을 연 크기 기록
+  const opens: { rows?: number; columns?: number }[] = []
+  on('ui.open', (_, e) => {
+    opens.push({ rows: e.rows, columns: e.columns })
+
+    return { value: { isPlaced: true } }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
 
-  return { clock, session, files, dir }
+  return { clock, session, files, dir, opens }
 }
 
 test('번호는 시작 순서이고 내 번호가 보이며, 패널에서 골라 보낸다', async ($, on) => {
@@ -186,4 +192,17 @@ test('세션을 종료하면 신호를 멈추고 목록에서 빠진다', async 
   await clock.advance(60_000)
 
   expect(files.has(`${dir}/mine.json`)).toBe(false)
+})
+
+test('크기 단축키 버튼으로 패널 높이와 폭을 바꾸고 저장한다', async ($, on) => {
+  const { opens } = engine(on)
+
+  await $.session.start({ cwd: '/w/web', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ plugin: 'session-relay', key: 'size-rows-up' })
+  await ui.press({ plugin: 'session-relay', key: 'size-cols-down' })
+
+  expect(opens.at(-2)).toEqual({ rows: 23, columns: 50 })
+  expect(opens.at(-1)).toEqual({ rows: 23, columns: 46 })
+  await ui.unmount()
 })
