@@ -19,7 +19,9 @@ const PANE = {
 
 // 엔진 대역: 세션 시작에 필요한 호출들
 const engine = (on: Parameters<Parameters<typeof test>[1]>[1], extra: [string, string][] = []) => {
-  mock.clock(on, { now: NOW })
+  const clock = mock.clock(on, { now: NOW })
+  // 현재 세션 ID: /resume, /clear 흉내로 바꿀 수 있다
+  const session = { id: 'mine' }
   mock.store(on)
   // 메모리 파일 시스템: 세션 신호 폴더 대역
   const dir = '/h/.claude/session-relay/peers'
@@ -45,11 +47,14 @@ const engine = (on: Parameters<Parameters<typeof test>[1]>[1], extra: [string, s
       .filter(k => k.startsWith(`${e.path}/`))
       .map(k => ({ name: k.slice(e.path.length + 1), kind: 'file' as const, size: 1, mtimeMs: NOW })),
   }))
-  on('session.id', () => ({ value: 'mine' }))
+  on('session.id', () => ({ value: session.id }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('tool.register', (_, e) => ({ value: { tool: `mcp__session-relay__${e.name}` } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+
+  return { clock, session, files, dir }
 }
 
 test('번호는 시작 순서이고 내 번호가 보이며, 패널에서 골라 보낸다', async ($, on) => {
@@ -152,4 +157,33 @@ test('resume으로 다시 열어도 신호 파일의 시작 시각을 이어 써
   expect((await ui.find({ type: 'Text', text: /^나: / }))?.text).toContain('#1')
   expect((await ui.find({ type: 'Text', text: /결제 API 디버깅/ }))?.text).toContain('#2')
   await ui.unmount()
+})
+
+test('/resume으로 세션 ID가 바뀌어도 신호를 이어 보내 목록에 잡힌다', async ($, on) => {
+  const { clock, session, files, dir } = engine(on)
+
+  await $.session.start({ cwd: '/w/web', surface: 'terminal', isInteractive: true })
+  await clock.advance(1)
+  expect(files.has(`${dir}/mine.json`)).toBe(true)
+
+  session.id = 'next'
+  await $.session.end({ reason: 'resume', sessionId: 'mine', resume: { id: 'mine' } })
+  await clock.advance(1_000)
+
+  expect(files.has(`${dir}/mine.json`)).toBe(false)
+  expect(files.has(`${dir}/next.json`)).toBe(true)
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Text', text: /^나: / }))?.text).toContain('next')
+  expect((await ui.find({ type: 'Text', text: /결제 API 디버깅/ }))?.text).toContain('#1')
+  await ui.unmount()
+})
+
+test('세션을 종료하면 신호를 멈추고 목록에서 빠진다', async ($, on) => {
+  const { clock, files, dir } = engine(on)
+
+  await $.session.start({ cwd: '/w/web', surface: 'terminal', isInteractive: true })
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: 'mine', resume: { id: 'mine' } })
+  await clock.advance(60_000)
+
+  expect(files.has(`${dir}/mine.json`)).toBe(false)
 })

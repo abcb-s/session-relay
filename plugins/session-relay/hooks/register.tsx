@@ -50,6 +50,10 @@ const numberOf = (list: readonly Peer[], id: string) => list.findIndex(p => p.id
 
 let cwd = ''
 let beat: { cancel: () => void } | undefined
+// 마지막으로 신호를 보낸 세션 ID: /resume, /clear로 같은 프로세스에서 ID가 바뀌면 시작 시각을 다시 정한다
+let lastId = ''
+// 세션이 완전히 끝났는지: 끝난 뒤 늦게 도착한 신호가 신호 파일을 다시 만들지 않게 막는다
+let stopped = false
 // 다른 세션이 보낸 요청을 실행 중인 턴: 이 턴에서 보내는 답장은 상대에서 실행하지 않는다(핑퐁 방지)
 let remoteTurn = false
 
@@ -67,13 +71,15 @@ async function peersDir(api: Engine) {
 
 // 내 신호 기록 + 살아있는 세션 목록 갱신
 async function heartbeat(api: Engine) {
+  if (stopped) return
   const dir = await peersDir(api)
   const id = await api.session.id()
   const name = (await read(api, me)) || fallbackName(cwd)
   const now = await api.clock.now()
   const minePath = `${dir}/${id}.json`
   // 시작 시각은 세션마다 한 번만 정한다: resume으로 다시 열어도 신호 파일의 값을 이어 써서 번호를 유지한다
-  let startedAt = await read(api, started)
+  let startedAt = lastId === id ? await read(api, started) : 0
+  lastId = id
   if (!startedAt) {
     try {
       const prev = JSON.parse(await api.fs.read(minePath)) as Partial<Peer>
@@ -87,6 +93,8 @@ async function heartbeat(api: Engine) {
   }
   if ((await read(api, myId)) !== id) await update(api, myId, () => id)
   const mine: Peer = { id, name, cwd, seen: now, startedAt }
+  // 앞의 대기 중에 세션이 끝났거나 /resume, /clear로 ID가 바뀌었으면 쓰지 않는다(옛 ID 유령 방지)
+  if (stopped || (await api.session.id()) !== id) return
   await api.fs.write(minePath, JSON.stringify(mine))
 
   const alive: Peer[] = [mine]
@@ -180,6 +188,7 @@ async function summarize(api: Engine, prompt: string) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     cwd = e.cwd
+    stopped = false
     await $.command.register({
       name: 'chat',
       description: '세션 릴레이 패널 열기: /chat [행 열] | full | reset',
@@ -221,11 +230,19 @@ export const register: Register = on => {
   })
 
   // 세션이 끝나면 목록에서 빠진다
+  // - /resume, /clear: 프로세스는 새 세션 ID로 계속되고 session.start는 다시 오지 않으므로 신호를 멈추지 않는다
   on('session.end', async ($, e, next) => {
-    beat?.cancel()
+    const goesOn = e.reason === 'resume' || e.reason === 'clear'
+    if (!goesOn) {
+      stopped = true
+      beat?.cancel()
+    }
     await $.fs.remove(`${await peersDir($)}/${e.sessionId}.json`).catch(() => undefined)
+    const ended = await next(e)
+    // 새 세션 ID가 정해진 뒤 바로 신호를 보내 목록에 다시 잡히게 한다
+    if (goesOn) $.clock.after(500, () => void heartbeat($).catch(() => undefined))
 
-    return next(e)
+    return ended
   })
 
   // /chat, /chat <행> [열], /chat full, /chat reset
