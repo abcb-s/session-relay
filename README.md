@@ -4,8 +4,6 @@
 
 한 세션에서 "백엔드 테스트 돌려줘"라고 보내면, 백엔드 폴더에서 열려 있는 다른 세션이 그 요청을 자기 작업으로 실행하고 결과를 보낸 세션에 알려 줍니다.
 
-> English summary: session-relay is a Claude Code plugin that lets running Claude Code sessions on the same machine see each other, send requests, and have the receiving session execute them and report back.
-
 ## 주요 기능
 
 - **세션 목록 패널**: 지금 살아있는 세션을 번호, 작업 요약, ID 앞 4자리와 함께 보여 줍니다. 번호는 시작 순서이며 **모든 세션에서 같습니다.**
