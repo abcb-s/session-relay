@@ -53,7 +53,7 @@ claude plugin install session-relay@session-relay
 | `ctrl+x` 다음 `←` | 패널 폭 늘리기 |
 | `ctrl+x` 다음 `→` | 패널 폭 줄이기 |
 
-### 슬래시 명령
+### 명령어
 
 | 명령 | 설명 |
 |---|---|
@@ -81,42 +81,3 @@ claude plugin install session-relay@session-relay
 - 받은 세션이 작업 중이면 **현재 턴이 끝난 뒤에** 요청을 실행합니다.
 - **같은 대화를 여러 창에서 동시에 `--resume`하면 세션 ID가 겹쳐** 목록에 하나로만 보입니다. 이전 대화를 이어서 여러 창을 열려면 `claude --resume <ID> --fork-session`을 사용하십시오.
 - 작업 요약 이름은 `haiku` 모델로 만들기 때문에 요청마다 **소량의 사용량이 추가로 발생합니다.**
-
-## 동작 원리
-
-1. 각 세션은 15초마다 `~/.claude/session-relay/peers/<세션 ID>.json`에 신호(이름, 폴더, 시작 시각, 마지막 신호 시각)를 기록합니다.
-2. 최근 45초 안에 신호를 보낸 세션을 살아있는 세션으로 보고, 시작 시각 순으로 번호를 매깁니다. 10분 넘게 신호가 없는 파일은 지웁니다.
-3. 시작 시각은 신호 파일에 남기 때문에 **같은 세션을 resume해도 번호가 유지됩니다.**
-4. 메시지는 Claude Code의 세션 간 전송(`$.session.send`)으로 보내며, 본문 앞에 보낸 세션 정보를 담은 머리표(`[session-relay] {...}`)를 붙입니다.
-5. 받은 세션은 머리표를 읽어 실행 요청이면 프롬프트로 제출하고, 회신이면 알림으로만 모델에게 전달합니다.
-
-## 개발
-
-```
-plugins/session-relay/
-├── .claude-plugin/plugin.json   플러그인 정보
-├── hooks/hooks.json             훅 모듈 목록
-├── hooks/register.tsx           플러그인 본체
-├── types/index.d.ts             상태 타입
-└── tests/session-relay.test.tsx 테스트
-```
-
-```bash
-# 테스트
-claude plugin test plugins/session-relay
-
-# 플러그인과 마켓플레이스 검사
-claude plugin validate plugins/session-relay
-claude plugin validate .
-```
-
-로컬에서 고친 내용을 바로 써 보려면 저장소 폴더를 마켓플레이스로 추가합니다.
-
-```bash
-claude plugin marketplace add ./
-claude plugin install session-relay@session-relay
-```
-
-## 라이선스
-
-[MIT](LICENSE)
